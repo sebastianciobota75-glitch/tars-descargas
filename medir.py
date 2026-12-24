@@ -8,6 +8,8 @@ def memoria():
     class C(ctypes.Structure):
         _fields_ = [("cb", wintypes.DWORD), ("f", wintypes.DWORD)] + [(k, ctypes.c_size_t) for k in ("pico", "ws", "a", "b", "c", "d", "pag", "picopag", "priv")]
     c = C(); c.cb = ctypes.sizeof(c)
+    if sys.platform != "win32":
+        return "-"
     k = ctypes.WinDLL("kernel32"); k.GetCurrentProcess.restype = wintypes.HANDLE
     k.K32GetProcessMemoryInfo.argtypes = [wintypes.HANDLE, ctypes.c_void_p, wintypes.DWORD]
     k.K32GetProcessMemoryInfo(k.GetCurrentProcess(), ctypes.byref(c), c.cb)
@@ -24,7 +26,8 @@ en = d.parent / "voz" / "lista"
 
 
 def otro(modo):
-    print(subprocess.run([sys.executable, "-X", "utf8", __file__, str(d), modo], capture_output=True, text=True, encoding="utf-8").stdout.strip(), flush=True)
+    r = subprocess.run([sys.executable, "-X", "utf8", __file__, str(d), modo], capture_output=True, text=True, encoding="utf-8")
+    print(r.stdout.strip() or r.stderr[-1500:], flush=True)
 
 
 if len(sys.argv) == 2:
@@ -57,7 +60,8 @@ else:
         from scipy.signal import resample_poly
 
         g = sherpa_onnx.GenerationConfig()
-        g.sid, g.extra = 6, {"lang": "es", "seed": 1}
+        g.sid, g.extra = 6, {"lang": "es", "seed": "1"}
+        g.num_steps, g.speed = 5, 1.0
         xs = []
         for x in FRASES:
             r = tts.generate(x, g)
