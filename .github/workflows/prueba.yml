@@ -1,14 +1,25 @@
-name: Medir la voz en Windows
+name: Instalar desde cero y bajar la voz
 on:
   push:
     branches: [prueba]
 jobs:
-  medir:
+  instalar:
     runs-on: windows-latest
-    timeout-minutes: 30
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
       - shell: pwsh
         run: |
+          $t = "$env:LOCALAPPDATA\TARS"
           Start-Process .\TARS-instalador.exe -ArgumentList '/S' -Wait
-          & "$env:LOCALAPPDATA\TARS\nucleo\tars-nucleo.exe" -X utf8 .\medir.py "$env:RUNNER_TEMP\voz\modelos"
+          Get-ChildItem $t | Select-Object Name
+          Get-Content "$t\nucleo\actualiza.json"
+          Start-Process "$t\tars-escritorio.exe"
+          $r = [Diagnostics.Stopwatch]::StartNew()
+          while ($r.Elapsed.TotalMinutes -lt 8 -and -not ((Get-ChildItem "$t\modelos" -ErrorAction SilentlyContinue | Where-Object { $_.Name -like 'sherpa*' -or $_.Name -eq 'silero_vad.onnx' }).Count -eq 3)) { Start-Sleep 3 }
+          "tiempo hasta tener la voz: $([int]$r.Elapsed.TotalSeconds) s"
+          Start-Sleep 60
+          Get-ChildItem "$t\modelos" -Recurse -File | Select-Object @{n='f';e={$_.FullName.Substring($t.Length)}}, Length | Format-Table -AutoSize
+          Get-Process | Where-Object { $_.Name -like 'tars*' } | Select-Object Name, Id, @{n='MB';e={[int]($_.PrivateMemorySize64/1MB)}} | Format-Table
+          Get-ChildItem $t -Filter *.log -Recurse | ForEach-Object { $_.FullName; Get-Content $_.FullName -Tail 30 -Encoding utf8 }
+          if ((Get-ChildItem "$t\modelos" | Where-Object { $_.Name -like 'sherpa*' -or $_.Name -eq 'silero_vad.onnx' }).Count -ne 3) { exit 1 }
